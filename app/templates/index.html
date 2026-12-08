@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>system-monitor</title>
+  <!-- Chart.js через CDN, без сборщиков -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f232c;
+      --border: #2a2f3a;
+      --text: #e6e6e6;
+      --muted: #9aa4b2;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 8px; padding: 16px 20px; background: var(--panel);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+    }
+    header h1 { font-size: 18px; margin: 0; letter-spacing: .3px; }
+    header h1 span { color: var(--blue); }
+    .host { color: var(--muted); font-size: 13px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .host b { color: var(--green); }
+    main { max-width: 1200px; margin: 0 auto; padding: 20px; display: grid; gap: 20px; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel-2), var(--panel));
+      border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-height: 120px;
+    }
+    .card .label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
+    .card .value { font-size: 34px; font-weight: 700; margin: 8px 0 4px; }
+    .card .sub { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+    .card.health .value { transition: color .3s ease; }
+    .status-green { color: var(--green); }
+    .status-yellow { color: var(--yellow); }
+    .status-red { color: var(--red); }
+
+    .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 800px) { .charts { grid-template-columns: 1fr; } }
+    .chart-box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .chart-box h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; }
+    .chart-box canvas { width: 100% !important; height: 220px !important; }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .panel h2 { margin: 0 0 12px; font-size: 14px; color: var(--muted); font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tbody tr:hover { background: var(--panel-2); }
+
+    #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
+    .toast {
+      background: #2a1414; border: 1px solid var(--red); color: #ffd9d9;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; max-width: 320px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    }
+    .toast.info { background: #12202a; border-color: var(--blue); color: #d9ecff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>system-<span>monitor</span></h1>
+    <div class="host">host: <b id="host">—</b></div>
+  </header>
+
+  <main>
+    <section class="cards">
+      <div class="card" id="cpu-card">
+        <div class="label">CPU</div>
+        <div class="value" id="cpu-value">—</div>
+        <div class="sub" id="cpu-sub">—</div>
+      </div>
+      <div class="card" id="ram-card">
+        <div class="label">RAM</div>
+        <div class="value" id="ram-value">—</div>
+        <div class="sub" id="ram-sub">—</div>
+      </div>
+      <div class="card" id="swap-card">
+        <div class="label">Swap</div>
+        <div class="value" id="swap-value">—</div>
+        <div class="sub" id="swap-sub">—</div>
+      </div>
+      <div class="card" id="disk-card">
+        <div class="label">Disk</div>
+        <div class="value" id="disk-value">—</div>
+        <div class="sub" id="disk-sub">—</div>
+      </div>
+      <div class="card health" id="health-card">
+        <div class="label">Health</div>
+        <div class="value" id="health-value">—</div>
+        <div class="sub" id="health-sub">—</div>
+      </div>
+    </section>
+
+    <section class="charts">
+      <div class="chart-box">
+        <h2>CPU, % (последние 60 точек)</h2>
+        <canvas id="cpuChart"></canvas>
+      </div>
+      <div class="chart-box">
+        <h2>RAM, % (последние 60 точек)</h2>
+        <canvas id="ramChart"></canvas>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Топ процессов по CPU</h2>
+      <table>
+        <thead>
+          <tr><th>PID</th><th>Имя</th><th>Пользователь</th><th class="num">CPU %</th><th class="num">RAM %</th></tr>
+        </thead>
+        <tbody id="proc-table">
+          <tr><td colspan="5">Загрузка…</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Запущенные приложения <span id="apps-total" style="color:var(--muted);font-weight:400"></span></h2>
+      <table>
+        <thead>
+          <tr><th>Приложение</th><th class="num">Процессов</th><th class="num">CPU %</th><th class="num">RAM %</th><th>PID</th></tr>
+        </thead>
+        <tbody id="apps-table">
+          <tr><td colspan="5">Загрузка…</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <div id="toasts"></div>
+
+  <!-- Относительные пути к API (без хардкода IP) -->
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

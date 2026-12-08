@@ -1,0 +1,32 @@
+[Unit]
+Description=system-monitor — веб-дашборд мониторинга локальной машины
+Documentation=file:/opt/system-monitor/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+
+# !!! ВАЖНО: подставь фактического пользователя/группу и путь к проекту !!!
+# Создай отдельного пользователя:  sudo useradd --system --home /opt/system-monitor --shell /usr/sbin/nologin monitor
+User=monitor
+Group=monitor
+WorkingDirectory=/opt/system-monitor
+
+# Переменные окружения (HOST/PORT/PUBLIC_URL и т.д.) берём из .env
+EnvironmentFile=/opt/system-monitor/.env
+Environment=PYTHONUNBUFFERED=1
+
+# Слушаем ВСЕ интерфейсы, чтобы сервис был доступен по http://10.100.30.222:8000
+ExecStart=/opt/system-monitor/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+# Минимальное ужесточение прав (не мешает чтению /sys/class/thermal)
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

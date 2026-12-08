@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=System Monitor
+Name[ru]=Монитор системы
+Comment=Web dashboard for local machine monitoring
+Comment[ru]=Веб-дашборд мониторинга локальной машины
+# Путь к проекту подставляется скриптом install.sh.
+Exec=__PROJECT_DIR__/run.sh --open
+Icon=__PROJECT_DIR__/deploy/system-monitor.svg
+Terminal=true
+Categories=System;Monitor;
+Keywords=monitor;cpu;ram;disk;swap;system;
+StartupNotify=false
